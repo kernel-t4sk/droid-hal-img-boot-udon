@@ -1,0 +1,45 @@
+From: Johannes Meyer zum Alten Borgloh <code@jzab.de>
+Subject: [PATCH] [recovery-init] Switch dwc3-msm glue to peripheral when the
+ UDC is missing
+
+On Qualcomm dwc3-msm devices (including SM8450 udon, where
+androidboot.usbcontroller=a600000.dwc3) the UDC can require the glue
+device a600000.ssusb to be switched to peripheral mode first.
+
+If the UDC is missing, wait up to 5 s for the glue's mode attribute
+(androidboot.usb.dwc3_msm, or <address>.ssusb derived from the UDC
+name), write "peripheral" to it and wait up to 5 s for the UDC.
+---
+ recovery-init | 20 ++++++++++++++++++++
+ 1 file changed, 20 insertions(+)
+
+diff --git a/recovery-init b/recovery-init
+--- a/recovery-init
++++ b/recovery-init
+@@ -67,6 +67,26 @@
+             esac
+         done
+     fi
++    # udon: on Qualcomm dwc3-msm the UDC named by androidboot.usbcontroller
++    # (a600000.dwc3) may only register once the glue device (a600000.ssusb)
++    # is switched to peripheral mode. Wait for it and switch before writing
++    # /sys/class/udc/<udc>/device/../mode.
++    if [ -n "$udc" ] && [ ! -e /sys/class/udc/"$udc" ]; then
++        glue="$(get_opt androidboot.usb.dwc3_msm | head -1)"
++        [ -z "$glue" ] && glue="${udc%%.*}.ssusb"
++        i=0
++        while [ ! -e /sys/bus/platform/devices/"$glue"/mode ] && [ $i -lt 50 ]; do
++            sleep 0.1
++            i=$((i + 1))
++        done
++        write /sys/bus/platform/devices/"$glue"/mode peripheral
++        i=0
++        while [ ! -e /sys/class/udc/"$udc" ] && [ $i -lt 50 ]; do
++            sleep 0.1
++            i=$((i + 1))
++        done
++        log_kmsg "USB: $glue set to peripheral, UDC $udc $([ -e /sys/class/udc/"$udc" ] && echo present || echo missing)"
++    fi
+     # Force peripheral mode by default
+     write /sys/class/udc/"$udc"/device/../mode peripheral
+     echo "$udc" > $GADGET_DIR/g1/UDC

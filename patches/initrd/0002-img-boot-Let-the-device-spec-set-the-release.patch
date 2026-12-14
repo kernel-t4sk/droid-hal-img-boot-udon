@@ -1,0 +1,26 @@
+From: Johannes Meyer zum Alten Borgloh <code@jzab.de>
+Subject: [PATCH] [img-boot] Let the device spec set the release
+
+Take the release from img_boot_release when the device spec defines it,
+for example as a build stamp like droid-hal's rel_date. Without it the
+release stays 1, so existing specs are unaffected.
+---
+ droid-hal-device-img-boot.inc | 5 ++++-
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+diff --git a/droid-hal-device-img-boot.inc b/droid-hal-device-img-boot.inc
+index 1984489..26d035d 100644
+--- a/droid-hal-device-img-boot.inc
++++ b/droid-hal-device-img-boot.inc
+@@ -181,7 +181,10 @@ Version:    0.0.1
+ %else
+ Version:    %{localver}
+ %endif
+-Release:    1
++# The device spec can set the release, e.g. to a build stamp, so that a
++# local rebuild upgrades the installed package. OBS replaces the release
++# with its own build counter anyway.
++Release:    %{?img_boot_release}%{!?img_boot_release:1}
+ License:    GPLv2
+ Source0:    %{name}-%{version}.tar.bz2
+ 
